@@ -15,7 +15,7 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 
-from . import __version__, demo, i18n, model, paths
+from . import __version__, demo, i18n, model, paths, updates
 from .audio import MAX_SAMPLE_SECONDS, NODE, SOURCES, Recorder, make_sample
 from .catalog import Catalog, is_kit, lanes, sample_font
 from .engine import Engine
@@ -35,7 +35,7 @@ class Refused(ValueError):
 
 
 class App:
-    def __init__(self, audio=True):
+    def __init__(self, audio=True, check_updates=False):
         paths.ensure()
         self.lock = threading.RLock()
         self.catalog = Catalog()
@@ -57,6 +57,8 @@ class App:
         self.jobs = []
         self.revision = 0
         self.changed = threading.Condition()
+        self.visible = threading.Event()  # on display, or in use without one
+        self.restart = threading.Event()  # the user accepted to open a new version
         self._notice = ("", {}, 0.0)
         self._taps, self._undo, self._redo = [], [], []
         self._merge = ("", 0.0)
@@ -69,6 +71,7 @@ class App:
         if audio:
             self.engine.start_thread()
         threading.Thread(target=self._housekeeping, name="autosave", daemon=True).start()
+        self.updater = updates.Updater(self.visible, self.touch, check_updates)
 
     def close(self):
         self._closed.set()
@@ -166,6 +169,16 @@ class App:
     def dirty(self):
         return self._dirty
 
+    @property
+    def busy(self):
+        """Whether a restart now would interrupt something."""
+        return self.engine.playing or self.recorder.active \
+            or any(job["status"] == "working" for job in self.jobs)
+
+    @property
+    def update_text(self):
+        return self.t(f"update_{self.updater.state}", version=self.updater.version)
+
     def instrument_name(self, track):
         return self.catalog.name(self.project["tracks"][track]["instrument"])
 
@@ -215,7 +228,8 @@ class App:
                 "language": self.language, "languages": i18n.languages(),
                 "devices": self.controller.midi.devices if self.controller.midi else [],
                 "learning": self.controller.learning, "midi_map": self.midi_map,
-                "audio": self.has_audio, "jobs": self.jobs[-5:]}
+                "audio": self.has_audio, "jobs": self.jobs[-5:],
+                "update": {"text": self.update_text, "state": self.updater.state}}
 
     @property
     def quantize(self):
@@ -751,6 +765,17 @@ class App:
                              signature: {"action": action, "relative": relative}}
             self._save_config()
         self.notify("learned", action=self.t(f"action_{action}"))
+
+    def op_update(self):
+        """Look for a new version or, when there is one, restart into it."""
+        if self.updater.state != updates.READY:
+            self.updater.check()
+        elif self.busy:
+            raise Refused("update_busy")
+        else:
+            self.updater.prompt = False
+            self.restart.set()
+            self.wake_screen()
 
     def op_new_pin(self):
         self.pin = f"{secrets.randbelow(10**6):06d}"

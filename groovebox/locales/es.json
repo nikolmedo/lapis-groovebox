@@ -201,5 +201,19 @@
  "web_controller": "Controlador",
  "web_learn_hint": "El MPK mini IV funciona sin asignar nada. Para usar otro botón o perilla, tocá Asignar y después movelo.",
  "web_assign": "Asignar",
- "web_listening": "Movelo ahora..."
+ "web_listening": "Movelo ahora...",
+ "version": "Versión",
+ "set_updates": "Actualizar",
+ "update_idle": "Buscar ahora",
+ "update_checking": "Buscando...",
+ "update_downloading": "Descargando...",
+ "update_current": "Al día",
+ "update_ready": "{version} lista",
+ "update_failed": "Falló, reintentar",
+ "update_off": "Desactivado",
+ "update_restart": "Reiniciar",
+ "update_later": "Después",
+ "update_title": "Versión {version} lista",
+ "update_question": "¿Reiniciar Groovebox para abrirla?",
+ "update_busy": "Primero detené lo que está sonando"
 }

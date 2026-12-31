@@ -4,7 +4,9 @@ import argparse
 import os
 import signal
 import sys
-import threading
+import traceback
+
+from . import __version__, updates
 
 DEFAULT_PORT = 8090
 
@@ -28,7 +30,12 @@ def main():
     parser.add_argument("--snapshot", nargs=2, metavar=("PAGE", "PNG"),
                         help="draw a page to a file and exit")
     parser.add_argument("--unfocused", action="store_true", help="snapshot with focus on the tabs")
+    parser.add_argument("--no-update", action="store_true",
+                        help="run this copy of the code and never look for updates")
+    parser.add_argument("--version", action="version", version=__version__)
     options = parser.parse_args()
+    if not options.snapshot and not options.no_update:
+        updates.launch()
 
     from .app import App
 
@@ -40,7 +47,7 @@ def main():
 
     sys.setswitchinterval(0.001)  # drawing a frame must not delay a note
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    app = App()
+    app = App(check_updates=not options.no_update)
     if not app.has_audio:
         print("no audio output; is PipeWire running?", flush=True)
     try:
@@ -53,19 +60,27 @@ def main():
         from . import web
 
         web.start(app, options.port)
+    status = 0
     try:
         if options.headless:
-            threading.Event().wait()
+            updates.confirm()
+            app.visible.set()
+            app.restart.wait()
         else:
             from .screen import run
             from .window import Window
 
             run(app, Window("Groovebox", "music"))
-    except KeyboardInterrupt:
-        pass
-    finally:
-        app.close()
-        os._exit(0)  # threads blocked in ALSA would keep the process alive
+    except (KeyboardInterrupt, SystemExit):
+        updates.confirm()  # it was closed, it did not fail
+    except BaseException:
+        traceback.print_exc()
+        status = 1
+    app.close()
+    if app.restart.is_set():
+        updates.launch()
+    sys.stdout.flush()
+    os._exit(status)  # threads blocked in ALSA would keep the process alive
 
 
 if __name__ == "__main__":

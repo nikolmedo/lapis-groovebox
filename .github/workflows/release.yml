@@ -1,0 +1,55 @@
+# Publishes the package that the app installs. The version is the last tag, raised;
+# it goes into the package and the new tag, not into the repository.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Part of the version to raise
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+concurrency: release
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PART: ${{ inputs.version }}
+    steps:
+      - run: sudo apt-get update && sudo apt-get install -y fonts-liberation libfreetype6 libfluidsynth3 timgm6mb-soundfont ffmpeg
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Choose the version
+        run: |
+          last=$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)
+          version=$(/usr/bin/python3 tools/bump.py "${last:-v0.0.0}" "$PART")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build the package
+        run: |
+          mkdir -p "build/lapis-groovebox-$VERSION"
+          git archive HEAD groovebox LICENSE README.md | tar -x -C "build/lapis-groovebox-$VERSION"
+          echo "$VERSION" > "build/lapis-groovebox-$VERSION/groovebox/VERSION"
+          tar -czf "lapis-groovebox-$VERSION.tar.gz" -C build "lapis-groovebox-$VERSION"
+          cd "build/lapis-groovebox-$VERSION"
+          test "$(/usr/bin/python3 -m groovebox --version)" = "$VERSION"
+      - name: Publish
+        run: |
+          # Creates the tag, and uploads the package before publishing, so no device
+          # sees a release without it.
+          gh release create "v$VERSION" "lapis-groovebox-$VERSION.tar.gz" \
+            --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes

@@ -7,7 +7,7 @@ and, with SHIFT, changes it.
 
 import time
 
-from . import i18n
+from . import __version__, i18n, updates
 from .app import PAD_MODES
 from .catalog import FAMILIES, is_kit
 from .draw import Canvas, Font
@@ -18,6 +18,8 @@ _WIDTH = _RIGHT - _LEFT
 _KEYS = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 _ACCIDENTALS = {1, 3, 6, 8, 10}
 _SWIPE_AFTER_BUTTON = 0.4
+_ASK_AFTER = 1.5  # seconds without input before asking about an update
+_ASK_GUARD = 0.7  # and the time to notice the question before an answer counts
 
 small = Font("LiberationSans-Regular.ttf", 11)
 body = Font("LiberationSans-Regular.ttf", 13)
@@ -528,6 +530,7 @@ class Setup(List):
              cycle(PAD_MODES, app.pad_mode, "pad_mode", "mode")),
             ("language", app.t("language_name"),
              cycle(codes, app.language, "language", "code")),
+            ("updates", app.update_text, lambda n: None),
         ]
         return rows
 
@@ -540,6 +543,8 @@ class Setup(List):
                 self.cursor = (self.cursor + (1 if name == "down" else -1)) % len(rows)
         elif name in ("left", "right"):
             rows[self.cursor][2](1 if name == "right" else -1)
+        elif name == "a" and rows[self.cursor][0] == "updates":
+            self.app.press("update")
         elif name == "a":
             self.editing = not self.editing
         elif name == "b" and self.editing:
@@ -567,6 +572,8 @@ class Setup(List):
         devices = app.controller.midi.devices if app.controller.midi else []
         canvas.text(x, _TOP + 110, small.fit(
             ", ".join(devices) or app.t("no_controller"), _RIGHT - x), small)
+        canvas.text(x, _TOP + 140, app.t("version"), label)
+        canvas.text(x, _TOP + 156, __version__, small)
 
 
 class Screen:
@@ -575,6 +582,26 @@ class Screen:
         self.pages = [page(app) for page in (Mix, Steps, Tone, Sound, Song, Files, Setup)]
         self.current, self.inside = 0, False
         self._button_at = 0.0
+        self._input_at = time.monotonic()
+        self.asked_at = None  # when the question about an update appeared
+
+    def ask(self):
+        """Decide whether to show the question: never while the user is busy."""
+        now = time.monotonic()
+        if not self.app.updater.prompt or self.app.busy:
+            self.asked_at = None
+        elif self.asked_at is None and now - self._input_at > _ASK_AFTER:
+            self.asked_at = now
+        return self.asked_at is not None
+
+    def _answer(self, name):
+        if time.monotonic() - self.asked_at < _ASK_GUARD:
+            return
+        if name == "a":
+            self.app.press("update")
+        elif name in ("b", "button"):
+            self.app.updater.prompt = False
+            self.asked_at = None
 
     @property
     def page(self):
@@ -583,7 +610,7 @@ class Screen:
     @property
     def handles_back(self):
         """B leaves the page; on the tabs it belongs to the system's app switcher."""
-        return self.inside
+        return self.inside or self.asked_at is not None
 
     def go(self, index):
         self.current = index % len(self.pages)
@@ -591,8 +618,12 @@ class Screen:
         self.app.touch()
 
     def input(self, name):
-        now = time.monotonic()
-        if name == "button":
+        now = self._input_at = time.monotonic()
+        if self.asked_at is not None:
+            if name == "button":
+                self._button_at = now
+            self._answer(name)
+        elif name == "button":
             self._button_at = now
             self.app.press("toggle_play")
         elif name in ("up", "down", "left", "right") \
@@ -611,7 +642,10 @@ class Screen:
         events = self.app.ui_events
         while events:
             kind, steps = events.popleft()
-            if kind == "page":
+            self._input_at = time.monotonic()
+            if self.asked_at is not None:
+                self._answer("a" if kind == "push" else kind)
+            elif kind == "page":
                 self.go(self.current + (1 if steps > 0 else -1))
                 self.inside = True
             elif kind == "push":
@@ -634,6 +668,8 @@ class Screen:
             self._tabs(canvas)
             self.page.draw(canvas, self.inside)
             self._notice(canvas)
+            if self.asked_at is not None:
+                self._question(canvas)
         return canvas.to_wire()
 
     def _header(self, canvas):
@@ -678,6 +714,19 @@ class Screen:
         if self.inside:
             canvas.rect(4 + self.current * width, 39, width, 3)
 
+    def _question(self, canvas):
+        t, x, y, width = self.app.t, 60, 78, 280
+        canvas.rect(x - 4, y - 4, width + 8, 98, False)
+        canvas.frame(x, y, width, 90)
+        canvas.frame(x + 1, y + 1, width - 2, 88)
+        title = t("update_title", version=self.app.updater.version)
+        centered(canvas, x + 8, width - 16, y + 24, title, strong)
+        centered(canvas, x + 8, width - 16, y + 43, t("update_question"), body)
+        for n, (key, text) in enumerate((("A", "update_restart"), ("B", "update_later"))):
+            left = x + 12 + n * 130
+            canvas.rect(left, y + 56, 126, 24)
+            centered(canvas, left, 126, y + 73, f"{key}  {t(text)}", strong, False)
+
     def _notice(self, canvas):
         text = self.app.notice
         if text:
@@ -690,20 +739,26 @@ class Screen:
 
 
 def run(app, window):
-    """Draw until the user closes the window."""
+    """Draw until the user closes the window or accepts a new version."""
     screen = Screen(app)
     app.wake_screen = window.wake
-    shown = None
-    while True:
+    shown, confirmed = None, False
+    while not app.restart.is_set():
         moving = app.engine.playing or app.recorder.active or app.notice
         inputs = window.wait(0.05 if moving and window.visible else 0.5)
         for name in inputs:
             screen.input(name)
         screen.controller()
         if not window.visible:
+            app.visible.clear()
             shown = None
             continue
+        app.visible.set()
+        screen.ask()
         if window.ready:
             frame = (screen.draw(), screen.handles_back)
             if (inputs or frame != shown) and window.submit(*frame):
                 shown = frame
+                if not confirmed:
+                    updates.confirm()
+                    confirmed = True

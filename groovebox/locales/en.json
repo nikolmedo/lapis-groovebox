@@ -201,5 +201,19 @@
  "web_controller": "Controller",
  "web_learn_hint": "The MPK mini IV works without assigning anything. To use another button or knob, press Assign and then move it.",
  "web_assign": "Assign",
- "web_listening": "Move it now..."
+ "web_listening": "Move it now...",
+ "version": "Version",
+ "set_updates": "Updates",
+ "update_idle": "Check now",
+ "update_checking": "Checking...",
+ "update_downloading": "Downloading...",
+ "update_current": "Up to date",
+ "update_ready": "{version} ready",
+ "update_failed": "Failed, try again",
+ "update_off": "Off",
+ "update_restart": "Restart",
+ "update_later": "Later",
+ "update_title": "Version {version} is ready",
+ "update_question": "Restart Groovebox to open it?",
+ "update_busy": "Stop playing or recording first"
 }

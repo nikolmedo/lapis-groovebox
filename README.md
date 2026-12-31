@@ -20,6 +20,7 @@ browser on the same network.
 - **Export** to WAV, MP3, FLAC, MIDI or separate tracks.
 - **Web panel** with the same controls plus a piano roll, and all your files to download.
 - **English and Spanish.** One file adds [another language](docs/development.md#translations).
+- **Updates:** new releases are downloaded for you, and open when you accept.
 - **No dependencies:** only Python, FluidSynth, PipeWire and ffmpeg, which ship with the device.
 
 ## Installation
@@ -34,7 +35,7 @@ This downloads the two [SoundFonts](#sounds) (250 MB) and adds Groovebox to
 still works, with the small set of sounds that comes with the system.
 
 To run it without the launcher: `python3 -m groovebox`. Add `--headless` to use only the web
-panel and the controller.
+panel and the controller, or `--no-update` to run this copy of the code and never look for updates.
 
 ## On the device
 
@@ -99,6 +100,21 @@ it on a network you trust.
 Everything is in `~/.local/share/lapis-groovebox`: `projects`, `recordings`, `exports` and
 `samples`. The song in progress is saved by itself every few seconds and comes back the next
 time; **Save** gives it a name.
+
+## Updates
+
+Groovebox looks for a new [release](https://github.com/nikolmedo/lapis-groovebox/releases) when
+it starts and then once a day, while it is on screen. It downloads the new version, verifies it
+and asks whether to restart, but never while something is playing, recording or exporting:
+
+- **A**, or pressing the controller's encoder, opens the new version.
+- **B or the fingerprint button** leaves it for later. It asks again at the next daily check, and
+  the new version also opens the next time you start the app.
+
+To check at any time, use **Updates** on the SETUP page or in the web panel's Setup.
+
+Versions are kept in `~/.local/share/lapis-groovebox/versions`, so your git checkout is never
+modified, and your songs are not touched. A version that fails to start three times is skipped.
 
 ## Sounds
 

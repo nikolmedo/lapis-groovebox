@@ -579,6 +579,11 @@ function uploader(kind) {
 /* Setup */
 
 function renderSetup() {
+  const {state: update, text} = state.update;
+  $("version").textContent = `${t("version")} ${state.version}.`;
+  $("update-state").textContent = update === "idle" ? "" : text;
+  $("update").textContent = t(update === "ready" ? "update_restart" : "update_idle");
+  $("update").disabled = ["checking", "downloading", "off"].includes(update);
   options($("language"), state.languages, state.language);
   options($("pads"), PAD_MODES.map(m => [m, t(`pad_mode_${m}`)]), state.pad_mode);
   $("devices").textContent = state.devices.join(", ") || t("no_controller");
