@@ -1,0 +1,6 @@
+name = "Groovebox"
+icon = "groovebox.txt"
+command = ["/usr/bin/python3", "-u", "-m", "groovebox"]
+cwd = "~/git/LapisGroovebox"
+raise = "signal"
+order = 50

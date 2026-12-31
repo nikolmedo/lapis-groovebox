@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lapis Groovebox</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form id="login" hidden>
+  <h1>Lapis Groovebox</h1>
+  <label for="pin" data-t="web_pin_help"></label>
+  <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+  <button data-t="web_enter"></button>
+  <p id="login-error" role="alert"></p>
+</form>
+
+<div id="panel" hidden>
+  <header>
+    <div class="group">
+      <button id="play" class="big" data-do="toggle_play" data-label="action_toggle_play">▶</button>
+      <button id="record" class="big" data-do="toggle_record" data-label="action_toggle_record">●</button>
+    </div>
+    <output id="clock">1.1</output>
+    <label class="field"><span data-t="set_tempo"></span>
+      <input id="bpm" type="number" min="40" max="240" step="0.5"></label>
+    <label class="field"><span data-t="set_swing"></span>
+      <input id="swing" type="number" min="50" max="75"></label>
+    <label class="field"><span data-t="set_quantize"></span><select id="quantize"></select></label>
+    <div class="group">
+      <button id="metronome" class="toggle" data-do="toggle_metronome" data-t="set_metronome"></button>
+      <button id="overdub" class="toggle" data-do="toggle_overdub" data-t="set_overdub"></button>
+      <button id="mode" class="toggle" data-do="toggle_mode"></button>
+    </div>
+    <div class="group">
+      <button id="undo" data-do="undo" data-t="action_undo"></button>
+      <button id="redo" data-do="redo" data-t="action_redo"></button>
+    </div>
+    <label class="field wide"><span data-t="set_master"></span>
+      <input id="master" type="range" min="0" max="100"></label>
+  </header>
+
+  <div id="title">
+    <strong id="name"></strong>
+    <button data-do="save" data-t="menu_save"></button>
+    <nav id="tabs">
+      <button data-tab="play" data-t="web_tab_play"></button>
+      <button data-tab="song" data-t="mode_song"></button>
+      <button data-tab="files" data-t="web_tab_files"></button>
+      <button data-tab="setup" data-t="web_tab_setup"></button>
+    </nav>
+  </div>
+
+  <main data-page="play">
+    <section id="tracks"></section>
+    <section id="editor">
+      <div class="bar">
+        <div id="patterns"></div>
+        <label class="field"><span data-t="set_bars"></span>
+          <select id="bars"><option>1</option><option>2</option><option>3</option><option>4</option>
+          <option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+        <label class="field"><span data-t="web_velocity"></span>
+          <input id="velocity" type="range" min="1" max="127" value="100"></label>
+        <button data-do="double_pattern" data-t="web_double"></button>
+        <button id="copy" data-t="web_copy"></button>
+        <button data-do="clear_track" data-t="web_clear_track"></button>
+      </div>
+      <div id="roll"><canvas id="grid"></canvas></div>
+      <p class="hint" data-t="web_grid_hint"></p>
+    </section>
+    <section id="sound">
+      <h2 id="sound-title"></h2>
+      <div id="knobs"></div>
+      <div id="browser">
+        <select id="family" size="8"></select>
+        <div>
+          <input id="search" type="search">
+          <div id="instruments"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <main data-page="song" hidden>
+    <section>
+      <h2 data-t="web_arrangement"></h2>
+      <p class="hint" data-t="web_song_hint"></p>
+      <div id="chain"></div>
+      <h2 data-t="web_add_pattern"></h2>
+      <div id="add"></div>
+      <button id="loop-song" class="toggle" data-do="toggle_loop_song" data-t="web_loop_song"></button>
+    </section>
+  </main>
+
+  <main data-page="files" hidden>
+    <section>
+      <h2 data-t="web_record"></h2>
+      <div class="group" id="tape"></div>
+      <h2 data-t="web_export"></h2>
+      <div class="group" id="export"></div>
+      <label class="check"><input type="checkbox" id="whole" checked> <span data-t="web_whole"></span></label>
+      <div id="jobs"></div>
+      <h2 data-t="web_songs"></h2>
+      <div class="group">
+        <button data-do="new" data-t="menu_new"></button>
+        <button id="save-as" data-t="web_save_as"></button>
+        <button data-do="demo" data-t="menu_demo"></button>
+        <label class="button"><span data-t="web_upload_song"></span>
+          <input id="up-projects" type="file" accept=".json" hidden></label>
+        <label class="button"><span data-t="web_upload_sample"></span>
+          <input id="up-samples" type="file" accept="audio/*" hidden></label>
+      </div>
+    </section>
+    <section id="files"></section>
+  </main>
+
+  <main data-page="setup" hidden>
+    <section>
+      <label class="field"><span data-t="set_language"></span><select id="language"></select></label>
+      <label class="field"><span data-t="set_pads"></span><select id="pads"></select></label>
+      <button id="count_in" class="toggle" data-do="toggle_count_in" data-t="set_count_in"></button>
+      <button data-do="new_pin" data-t="web_new_pin"></button>
+      <h2 data-t="web_controller"></h2>
+      <p id="devices"></p>
+      <p class="hint" data-t="web_learn_hint"></p>
+      <div id="learn"></div>
+    </section>
+  </main>
+  <p id="toast" role="status"></p>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
